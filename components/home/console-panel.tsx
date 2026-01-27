@@ -61,7 +61,7 @@ export function ConsolePanel() {
           transition={{ delay: lines.length * 0.8 + 0.5 }}
           className="flex items-center gap-2"
         >
-          <span className="text-primary">></span>
+          <span className="text-primary">&gt;</span>
           <span className="h-4 w-2 animate-caret-blink bg-primary" />
         </motion.div>
       </div>
