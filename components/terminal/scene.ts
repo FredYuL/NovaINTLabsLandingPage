@@ -169,10 +169,10 @@ export function mount(
       hovered === 5
         ? "Drag to turn"
         : hovered === 4
-        ? "Play"
-        : hovered >= 0
-        ? "Play " + channelNames[hovered]
-        : ""
+          ? "Play"
+          : hovered >= 0
+            ? "Play " + channelNames[hovered]
+            : ""
     canvas.style.cursor = hovered === 5 ? "grab" : hovered >= 0 ? "pointer" : ""
     look = T.MathUtils.clamp((pointer.x - 0.44) * 1.6, -1, 1)
     tilt = pointer.y
@@ -233,16 +233,16 @@ export function mount(
       Math.abs(pitch - tilt) > 0.005
     const changing = pressAge < 0.35
     const channel = hovered >= 0 && hovered < 4 ? channelNames[hovered] : ""
-    const reset =
-      travelled ||
+    const newFrame =
+      (trip?.position === 1 && travelled) ||
+      (reduced && (lastP !== p || travelled)) ||
       state.preview !== lastPreview ||
-      lastP !== p ||
       state.over !== lastOver ||
       channel !== lastChannel ||
       idx !== prevIndex ||
       state.started !== lastStarted ||
       reduced !== lastReduced
-    if (!dirty && !reset && !moving && lastP === p) {
+    if (!dirty && !newFrame && !travelled && !moving && lastP === p) {
       if ((!changing && reduced) || dt < 0.032) return
     }
     lastOver = state.over
@@ -258,7 +258,12 @@ export function mount(
     invite += (targetInvite - invite) * k
     twist += (turn - twist) * (state.reduced ? 1 : k)
     if (!reduced) elapsed += dt
-    if (reset || (now - lastDraw > 31 && (!reduced || changing))) {
+    // Move the 3D camera at display cadence, but update the CRT texture
+    // independently. This avoids re-uploading its mipmaps on every scroll.
+    if (
+      newFrame ||
+      (now - lastDraw > (trip ? 15 : 31) && (!reduced || changing))
+    ) {
       renderFrame(picture, state, elapsed, now, reduced ? 0 : yaw, channel, p)
       map.needsUpdate = true
       lastDraw = now
@@ -276,9 +281,10 @@ export function mount(
         T.MathUtils.smootherstep(p - i, 0, 1)
       )
     }
+    const approach = reduced || p >= 1 ? 0 : Math.sin(Math.PI * p) ** 2
     const areaHeight = trip ? carriage.bounds.height : height
     const base = mobile
-      ? Math.min(width * 0.145, areaHeight * 0.146)
+      ? Math.min(width * 0.153, areaHeight * 0.157)
       : Math.min(width * 0.081, areaHeight * 0.117)
     carriage.align(
       camera,
@@ -288,24 +294,28 @@ export function mount(
       {
         size:
           base *
-          (state.reduced ? 1 : rail([1, 0.94, 1.26, 1.06, 0.79])) *
-          (1 + invite * 0.047),
+          (state.reduced
+            ? 1
+            : rail([1, 1.02, mobile ? 1.19 : 1.26, 1.06, 0.79])) *
+          (1 + invite * 0.047 + approach * 0.14),
         angle: state.reduced
           ? 0.105
-          : rail([0.252, 0.145, 0.037, 0.14, 0.23]) + invite * 0.235,
+          : rail([0.252, 0.145, 0.037, 0.14, 0.23]) +
+            invite * 0.235 -
+            approach * 0.12,
         offsetX: mobile
           ? rail([0.5, 0.5, 0.5, 0.5, 0.68])
           : rail([0.727, 0.725, 0.737, 0.72, 0.79]),
         offsetY: mobile
-          ? rail([0.436, 0.436, 0.45, 0.436, 0.45])
+          ? rail([0.451, 0.458, 0.46, 0.456, 0.45])
           : state.reduced
-          ? 0.46
-          : rail([0.467, 0.47, 0.46, 0.46, 0.4]),
+            ? 0.46
+            : rail([0.467, 0.47, 0.46, 0.46, 0.4]),
         turn:
           (state.reduced ? 0 : rail([-0.47, -0.24, 0.035, -0.17, -0.51])) +
           twist +
           (reduced ? 0 : yaw * 0.09),
-        tilt: reduced ? 0 : -pitch * 0.032,
+        tilt: reduced ? 0 : -pitch * 0.032 + approach * 0.045,
         invite,
       },
       trip
@@ -342,7 +352,11 @@ export function mount(
     width = canvas.clientWidth
     height = canvas.clientHeight
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, 1.8, 2100 / Math.max(width, height))
+      Math.min(
+        window.devicePixelRatio,
+        mobile ? 1.65 : 1.8,
+        2100 / Math.max(width, height)
+      )
     )
     renderer.setSize(width, height, false)
     dirty = true

@@ -10,6 +10,30 @@ const inks = [
   ["#e7ac2d", "#db9810"],
 ]
 
+// Mount the light on the same moving drive as its status LED. A thin hot
+// core sits just inside the throat, with a soft spill over the moulding.
+export function slotLight() {
+  const map = texture(128, 64, (ctx) => {
+    ctx.shadowColor = "#ff4c09"
+    ctx.shadowBlur = 11
+    ctx.fillStyle = "#ffd78c"
+    for (let n = 0; n < 3; n++) ctx.fillRect(14, 26, 100, 12)
+  })
+  map.colorSpace = T.SRGBColorSpace
+  const light = new T.Mesh(
+    new T.PlaneGeometry(2.69, 0.9),
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    })
+  )
+  light.position.z = 0.025
+  light.raycast = () => {}
+  return light
+}
+
 // Match disk.module.css in a 100 × 100 coordinate system. The two halves
 // of the artwork wrap the front label and the spindle on the reverse.
 function artwork(index: number) {
@@ -55,8 +79,8 @@ function artwork(index: number) {
       rect(3.7, 86.1, 4.7, 5.6, 0.5, "#292924")
       c.restore()
     }
-    c.fillStyle = "#0005"
-    c.fill(new Path2D("M5 13L9 7L13 13Z"))
+    c.fillStyle = "#0007"
+    c.fill(new Path2D("M4 10L9 6L14 10V12L9 8L4 12ZM4 16L9 12L14 16V18L9 14L4 18Z"))
     rect(11.3, 43.6, 77.4, 52.5, 2.6, "#0006")
     const paper = c.createLinearGradient(22, 44, 62, 98)
     paper.addColorStop(0, "#fffef5")

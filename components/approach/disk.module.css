@@ -66,12 +66,15 @@
 .shell::before {
   content: "";
   position: absolute;
-  top: 7%;
-  left: 5%;
-  width: 8%;
-  height: 6%;
-  background: #0005;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  top: 6%;
+  left: 4%;
+  width: 10%;
+  height: 12%;
+  background: #0007;
+  clip-path: polygon(
+    0 31%, 50% 0, 100% 31%, 100% 53%, 50% 22%, 0 53%, 0 78%,
+    50% 47%, 100% 78%, 100% 100%, 50% 69%, 0 100%
+  );
 }
 
 .shell::after {
@@ -186,4 +189,64 @@
   left: auto;
   right: 3.3%;
   background: #0d0e0c;
+}
+
+/* The label is a native scrolling surface. Give the sliding metal grip a
+   44px minimum hit area, extending upward into the empty space above it. */
+.tray > button {
+  touch-action: pan-y pinch-zoom;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.grip {
+  position: absolute;
+  z-index: 1;
+  inset: auto 3% 56%;
+  height: max(44px, 44%);
+  touch-action: pinch-zoom;
+}
+.tray > button[data-dragging] > .disk {
+  visibility: hidden;
+}
+.tray > button[data-dragging]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px dashed hsl(var(--foreground) / 0.27);
+  border-radius: 5%;
+}
+.flight {
+  position: fixed;
+  z-index: 52;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.flight::before {
+  box-shadow: 0 2cqi 3cqi #27150627, 2cqi 15cqi 14cqi #27150640;
+}
+.flight .shutter {
+  transform: translateX(-9%);
+  transition: transform 140ms;
+}
+.stamp {
+  position: absolute;
+  top: 34%;
+  right: 6%;
+  width: 21%;
+  border-radius: 50%;
+  transform: rotate(-12deg);
+  background: #203027;
+  color: #bdffa8;
+  box-shadow: 0 0 0 1.7cqi #fffceb, 0 1cqi 3cqi #13100f99;
+}
+.stamp svg {
+  display: block;
+  width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight .shutter {
+    transform: none;
+  }
 }

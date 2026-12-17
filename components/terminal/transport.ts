@@ -1,5 +1,5 @@
 import * as T from "three"
-import { createDisk } from "./drive"
+import { createDisk, slotLight } from "./drive"
 import { cues, smooth, type Passage } from "./travel"
 
 const mix = T.MathUtils.lerp
@@ -24,6 +24,8 @@ export function transport(
   led: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
 ) {
   const media = new Map<number, T.Group>()
+  const glow = slotLight()
+  led.parent!.add(glow)
   let disk: T.Group | undefined
   let box = canvas.parentElement!.getBoundingClientRect()
   function measure() {
@@ -80,6 +82,10 @@ export function transport(
     root.rotation.x = pose.tilt * (1 - pull)
     root.updateMatrixWorld()
     const reading = time > 0.47 && time < 0.85
+    glow.material.opacity = printing
+      ? 0
+      : Math.max(lift, pose.invite) * (1 - seat)
+    glow.visible = glow.material.opacity > 0.01
     led.material.color.setHex(
       reading && Math.floor(time * 46) % 2
         ? 0xffe998
@@ -107,14 +113,31 @@ export function transport(
     const loft = smooth(time, 0, 0.214)
     const line = smooth(time, 0.158, 0.308)
     const swing = Math.sin(lift * Math.PI)
-    const y = mix(3.29, 1.07, seat)
+    // Preserve the release vector for the first few frames, then converge
+    // on the rails. Stop applying spin before the leading edge enters.
+    const impulse =
+      unit *
+      Math.min(width, height) *
+      0.18 *
+      Math.sin(Math.PI * Math.min(1, time / 0.19))
+    // The ejection spring unloads while the disk is still aligned with the
+    // drive. Only add wobble once the lower edge has cleared the slot.
+    const returning = trip.route === "eject"
+    const pop = returning ? Math.sin(Math.PI * smooth(time, 0.23, 0.47)) : 0
+    const wobble = returning ? 0.16 * Math.sin(lift * 4 * Math.PI) * swing : 0
+    const y = mix(3.29, 1.07, seat) + 0.36 * pop
     vec.set(0, y, 0.39).applyMatrix4(root.matrixWorld)
     disk.position.set(
-      mix(origin.x, vec.x, lift) + swing * -0.36,
-      mix(origin.y, vec.y, loft) - 0.04 * swing,
+      mix(origin.x, vec.x, lift) - 0.36 * swing + impulse * Math.tanh(from.vx ?? 0),
+      mix(origin.y, vec.y, loft) - 0.04 * swing - impulse * Math.tanh(from.vy ?? 0),
       mix(origin.z, vec.z, line)
     )
-    orientation.set(-0.14 * swing, -0.55 * swing, -lift * Math.PI, "YXZ")
+    orientation.set(
+      -0.14 * swing,
+      -0.55 * swing + wobble,
+      mix(-(from.angle ?? 0), -Math.PI, lift) + wobble,
+      "YXZ"
+    )
     rotation.setFromEuler(orientation)
     disk.quaternion
       .copy(camera.quaternion)

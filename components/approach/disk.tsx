@@ -2,7 +2,7 @@ import { novaPath } from "@/lib/brand"
 import { directions } from "./directions"
 import styles from "./disk.module.css"
 
-export function Disk({ index }: { index: number }) {
+export function Disk({ index, done }: { index: number; done?: boolean }) {
   const [first, second] = directions[index].name.split(" ")
 
   return (
@@ -23,6 +23,18 @@ export function Disk({ index }: { index: number }) {
           {second}
         </span>
         <span className={styles.tabs} aria-hidden="true" />
+        {done && (
+          <span className={styles.stamp} aria-hidden="true">
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            >
+              <path d="m3 8 3 3 7-7" />
+            </svg>
+          </span>
+        )}
       </span>
     </span>
   )

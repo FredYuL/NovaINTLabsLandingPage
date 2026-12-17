@@ -21,6 +21,7 @@ import { Ticket } from "../approach/ticket"
 import { directions, stages, buildPlan, sample } from "../approach/directions"
 import { Tray } from "../approach/tray"
 import { usePath } from "../approach/use-path"
+import { Finale } from "./finale"
 import { Program } from "./program"
 import { Disk } from "../approach/disk"
 import { useCartridge } from "./use-cartridge"
@@ -38,6 +39,9 @@ const initial = { direction: -1, variant: 0, completed: 0 }
 export function Portfolio() {
   const [choice, update] = useState(initial)
   const [project, showProject] = useState(-1)
+  const [explored, setExplored] = useState(0)
+  const [finale, setFinale] = useState(false)
+  const [bundle, setBundle] = useState(false)
   const [saved, setSaved] = useState(false)
   const { direction, variant, completed } = choice
   const idea = directions[Math.max(0, direction)]
@@ -60,7 +64,7 @@ export function Portfolio() {
   } = useMachine(channels, press)
   const { root, rig, go } = usePath(controls)
   const engine = controls.current
-  const { dialog, mode, launch, leave, skip } = useCartridge({
+  const { dialog, mode, launch, leave, skip, pull } = useCartridge({
     root,
     go,
     controls,
@@ -68,9 +72,16 @@ export function Portfolio() {
     onEjected() {
       change(initial)
     },
+    onSwap(i) {
+      change(savedDisks.current.get(i) ?? { ...initial, direction: i })
+    },
   })
   const active = mode !== "idle"
   const departing = mode === "ejecting" || mode === "printing"
+
+  useEffect(() => {
+    if (mode === "idle" && finale) setFinale(false)
+  }, [mode, finale])
 
   function selectProject(n: number, write = true) {
     demoY.current = window.scrollY
@@ -93,6 +104,7 @@ export function Portfolio() {
   function change(next: typeof choice) {
     if (engine.project >= 0) selectProject(-1)
     if (next.direction >= 0) savedDisks.current.set(next.direction, next)
+    setBundle(false)
     setSaved(false)
     click(next.variant + next.completed)
     const item = directions[Math.max(0, next.direction)]
@@ -113,9 +125,19 @@ export function Portfolio() {
     change(
       direction === i || fromPreview
         ? { ...choice, direction: i }
-        : savedDisks.current.get(i) ?? { ...initial, direction: i }
+        : (savedDisks.current.get(i) ?? { ...initial, direction: i })
     )
     launch(i, from)
+  }
+
+  function nextDisk() {
+    if (explored === 15) {
+      setFinale(true)
+      return
+    }
+    // Prefer an unplayed world. If only this one is left, allow another lap.
+    const order = [1, 2, 3].map((n) => (direction + n) % 4)
+    leave(false, order.find((i) => !(explored & (1 << i))) ?? order[0])
   }
 
   function press(key: number) {
@@ -155,6 +177,7 @@ export function Portfolio() {
   }
   function reset() {
     savedDisks.current.clear()
+    setExplored(0)
     change(initial)
     history.replaceState(null, "", location.pathname)
     go(0)
@@ -206,15 +229,22 @@ export function Portfolio() {
     if (Math.abs(engine.progress - 2) > 0.21) go(2)
   }
   const contact = new URLSearchParams({ service: solutions[1].title })
-  if (direction >= 0 || variant !== 0 || completed !== 0) {
+  if (!bundle && (direction >= 0 || variant !== 0 || completed !== 0)) {
     contact.set("prototype", String(Math.max(direction, 0)))
     contact.set("variant", String(variant))
   }
-  const filename =
-    "NOVAINT-" + idea.name.toLowerCase().replaceAll(" ", "-") + ".txt"
-  const href =
-    "data:text/plain;charset=utf-8," +
-    encodeURIComponent(buildPlan(idea, variant, completed))
+  const filename = bundle
+    ? "NOVAINT-four-prototypes.txt"
+    : "NOVAINT-" + idea.name.toLowerCase().replaceAll(" ", "-") + ".txt"
+  const report = bundle
+    ? directions
+        .map((item, i) => {
+          const disk = savedDisks.current.get(i)!
+          return buildPlan(item, disk.variant, disk.completed)
+        })
+        .join("\n\n------------------------------------------------\n\n")
+    : buildPlan(idea, variant, completed)
+  const href = "data:text/plain;charset=utf-8," + encodeURIComponent(report)
   return (
     <div
       className="lab"
@@ -225,28 +255,51 @@ export function Portfolio() {
     >
       <dialog
         className="cartridge"
-        aria-label={idea.name + " interactive prototype"}
+        aria-label={
+          finale ? "NOVAINT supernova" : idea.name + " interactive prototype"
+        }
         ref={dialog}
         onCancel={(e) => {
           e.preventDefault()
-          if (departing) skip()
+          if (finale && !departing) setFinale(false)
+          else if (departing) skip()
           else leave()
         }}
       >
         {active && direction >= 0 && (
           <>
-            <Program
-              ready={mode === "playing"}
-              choice={choice}
-              change={change}
-              sound={sound}
-              playing={playing}
-              toggleAudio={toggleAudio}
-              togglePlay={togglePlay}
-              effect={effect}
-              eject={() => leave()}
-              print={() => leave(true)}
-            />
+            {finale ? (
+              <Finale
+                paused={!playing}
+                onReturn={() => setFinale(false)}
+                onPrint={() => {
+                  setBundle(true)
+                  leave(true)
+                }}
+                effect={effect}
+              />
+            ) : (
+              <Program
+                key={direction}
+                explore={(n) => {
+                  change({ ...choice, variant: n })
+                  if (n) setExplored((mask) => mask | (1 << direction))
+                }}
+                explored={explored}
+                next={nextDisk}
+                pull={pull}
+                ready={mode === "playing"}
+                choice={choice}
+                change={change}
+                sound={sound}
+                playing={playing}
+                toggleAudio={toggleAudio}
+                togglePlay={togglePlay}
+                effect={effect}
+                eject={() => leave()}
+                print={() => leave(true)}
+              />
+            )}
             {mode !== "playing" && (
               <button className="skip-travel" onClick={skip}>
                 Skip animation <ArrowUpRight size={14} />
@@ -344,8 +397,9 @@ export function Portfolio() {
         <Ticket
           ref={download}
           href={href}
-          title={idea.name}
-          status={draft.status}
+          title={bundle ? "Lab collection" : idea.name}
+          status={bundle ? "All four prototypes" : draft.status}
+          bundle={bundle}
           completed={completed}
           file={filename}
           saved={saved}
@@ -371,8 +425,8 @@ export function Portfolio() {
             with a pulse<span>.</span>
           </h1>
           <p>
-            At NOVAINT Labs, we build AI apps from scratch. Take one messy
-            meeting and turn it into a prototype with us.
+            We’re NOVAINT Labs. We build AI apps from scratch. Load a disk and
+            see what we made from one messy meeting.
           </p>
           <div className="action-line">
             <button className="orange" onClick={() => go(1)}>
@@ -383,25 +437,34 @@ export function Portfolio() {
             </Link>
           </div>
           <div className="channel-hint">
-            Press 1–4 on the terminal for project demos.
+            Press 1–4 on the terminal to see our work.
           </div>
         </div>
 
         <div data-stop="" className="ideas">
-          <span className="wordmark">
-            <b>NOVA</b>INT / Supernova
-          </span>
+          <div className="nova-label">
+            <span className="wordmark">
+              <b>NOVA</b>INT / Supernova
+            </span>
+            <span className="nova-progress" aria-live="polite">
+              {directions.filter((_, i) => explored & (1 << i)).length} / 4
+              explored
+            </span>
+          </div>
           <h2>“Nobody reads our meeting notes.”</h2>
           <p>
-            NOVA takes its name from a supernova. We start with a burst of
-            ideas. Here’s how one complaint led us to four different apps.
+            One complaint sparked four AI prototypes. Play all four to ignite a
+            supernova.
           </p>
-          <Tray
-            machine={machine}
-            controls={controls}
-            loaded={direction}
-            insert={insert}
-          />
+          <div className="disk-deck">
+            <Tray
+              machine={machine}
+              controls={controls}
+              loaded={direction}
+              explored={explored}
+              insert={insert}
+            />
+          </div>
         </div>
 
         <div data-stop="" className="conversation">
@@ -412,8 +475,8 @@ export function Portfolio() {
             What if Mira adds<span>…</span>
           </h2>
           <p>
-            Try a different ending. Tap the screen to replay the{" "}
-            {idea.name.toLowerCase()} from inside.
+            Preview the {idea.name.toLowerCase()}. One extra sentence can change
+            what the app should do.
           </p>
           <blockquote>“{idea.excerpt}”</blockquote>
           <div
@@ -446,7 +509,7 @@ export function Portfolio() {
               className="onward"
               onClick={() => insert(Math.max(direction, 0))}
             >
-              Enter the screen <CornerDownRight size={16} />
+              Play {idea.name.toLowerCase()} <CornerDownRight size={16} />
             </button>
             <button className="onward" onClick={() => go(1)}>
               <Undo2 size={16} /> Swap disk
@@ -518,9 +581,10 @@ export function Portfolio() {
             goes here<span>.</span>
           </h2>
           <p>
-            Your {idea.name.toLowerCase()} plan includes the transcript, sample
-            result and all four engineering steps. Take it with you, or bring us
-            a problem of your own.
+            {bundle
+              ? "Pull the receipt to keep all four prototypes, your choices and the steps to build each app."
+              : `Pull the receipt for your ${idea.name.toLowerCase()} plan. It includes the transcript, result and all four build steps.`}{" "}
+            Have a problem you’d like us to tackle?
           </p>
           <div className="action-line">
             <Link className="orange" href={`/contact?${contact}`}>

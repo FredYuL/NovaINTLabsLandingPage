@@ -7,7 +7,8 @@ export function display(
   t: number,
   age: number,
   look: number,
-  channel = ""
+  channel = "",
+  scatter = 0
 ) {
   if (index >= 0) {
     drawProgram(c, index, t, age)
@@ -23,7 +24,29 @@ export function display(
   c.scale(10, 10)
   function dot(x: number, y: number, w = 1, h = 1, color = amber) {
     c.fillStyle = color
-    c.fillRect(x, y, w, h)
+    if (!scatter) {
+      c.fillRect(x, y, w, h)
+      return
+    }
+    // Break up the actual sprite grid as the visitor approaches the tray.
+    // Its coordinates seed the velocities so reverse scrolling reassembles
+    // exactly the same pixels, without running a particle simulation.
+    if (color === dark && scatter > 0.12) return
+    c.globalAlpha = 1 - scatter * scatter
+    for (let v = y; v < y + h; v++) {
+      for (let u = x; u < x + w; u++) {
+        const seed = u * 79 + v * 17
+        const a = Math.atan2(v, u) + 0.32 * Math.sin(seed)
+        const radius = scatter * (12 + 8 * Math.cos(2.1 * seed))
+        const size = 1 - scatter * 0.55
+        c.fillRect(
+          u + radius * Math.cos(a) * 1.52,
+          v + radius * Math.sin(a),
+          size,
+          size
+        )
+      }
+    }
   }
   // Bob, wave, glance at the cursor and blink.
   const step = Math.sin(t * 3.5)
@@ -77,6 +100,7 @@ export function display(
     dot(x, y - r, 1, r * 2 + 1, lit)
   }
   c.restore()
+  if (scatter > 0.15) return
   c.fillStyle = lit
   c.font = 'bold 32px "IBM Plex Mono",monospace'
   c.textAlign = "center"

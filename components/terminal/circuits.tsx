@@ -122,6 +122,7 @@ export function Circuits({ direction, completed, onChange, paused }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const hand = useRef<Grab | null>(null)
   const flight = useRef<Animation | null>(null)
+  const returning = useRef(false)
   const suppress = useRef(false)
   const rewind = useRef(false)
 
@@ -150,6 +151,7 @@ export function Circuits({ direction, completed, onChange, paused }: Props) {
       duration: from === "none" ? 370 : 230,
       easing: "cubic-bezier(.2,.73,.3,1.08)",
     })
+    returning.current = to === "none"
     flight.current = animation
     animation.onfinish = () => {
       chip.style.transform = ""
@@ -170,7 +172,17 @@ export function Circuits({ direction, completed, onChange, paused }: Props) {
     }
   }, [completed, done])
 
+  // A failed drop may be picked up again while the chip is springing home.
+  // Leave a successful install alone until the board has registered it.
+  function interruptReturn() {
+    if (!returning.current || !flight.current) return
+    flight.current.cancel()
+    flight.current = null
+    carrier.current!.style.transform = ""
+  }
+
   function place() {
+    interruptReturn()
     if (done || flight.current || hand.current) return
     moveChip(carrier.current!.style.transform || "none", contact(), () => {
       if (
@@ -184,7 +196,9 @@ export function Circuits({ direction, completed, onChange, paused }: Props) {
   }
 
   function start(e: PointerEvent<HTMLSpanElement>) {
-    if (!e.isPrimary || e.button !== 0 || flight.current) return
+    if (!e.isPrimary || e.button !== 0) return
+    interruptReturn()
+    if (flight.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     hand.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
   }

@@ -1,13 +1,14 @@
 import { forwardRef, useRef, type PointerEvent } from "react"
 import { Check, Download } from "lucide-react"
 import { novaPath } from "@/lib/brand"
-import { stages } from "./directions"
+import { directions, stages } from "./directions"
 
 type Props = {
   title: string
   status: string
   href: string
   file: string
+  bundle: boolean
   completed: number
   saved: boolean
   save: () => void
@@ -17,7 +18,7 @@ type Props = {
 // The paper is also a normal download link for taps and the keyboard.
 // Pulling past the perforation triggers the same link on release.
 export const Ticket = forwardRef<HTMLAnchorElement, Props>(function Ticket(
-  { title, status, href, file, completed, saved, save, paused },
+  { title, status, href, file, bundle, completed, saved, save, paused },
   ref
 ) {
   const gesture = useRef<{ id: number; start: number; offset: number } | null>(
@@ -64,7 +65,9 @@ export const Ticket = forwardRef<HTMLAnchorElement, Props>(function Ticket(
       onPointerUp={end}
       onPointerCancel={end}
       onLostPointerCapture={end}
-      aria-label="Download prototype plan"
+      aria-label={
+        bundle ? "Download all four prototype plans" : "Download prototype plan"
+      }
       onClick={(event) => {
         if (suppressClick.current && event.detail !== 0) {
           event.preventDefault()
@@ -87,16 +90,22 @@ export const Ticket = forwardRef<HTMLAnchorElement, Props>(function Ticket(
         <svg width="22" height="22" viewBox="0 0 16 16">
           <path d={novaPath} />
         </svg>{" "}
-        NOVAINT LABS
+        NOVAINT LABS <small>{bundle ? "4/4" : completed + "/4"}</small>
       </span>
       <strong>{title}</strong>
       <span>{status}</span>
       <span className="ticks">
-        {stages.map((s, i) => (
-          <span key={s}>
-            {i < completed ? "[x]" : "[ ]"} {s}
-          </span>
-        ))}
+        {bundle
+          ? directions.map((item, i) => (
+              <span key={item.name}>
+                0{i + 1} {item.name}
+              </span>
+            ))
+          : stages.map((s, i) => (
+              <span key={s}>
+                {i < completed ? "[x]" : "[ ]"} {s}
+              </span>
+            ))}
       </span>
       <span className="tear">
         {saved ? <Check size={18} /> : <Download size={18} />}

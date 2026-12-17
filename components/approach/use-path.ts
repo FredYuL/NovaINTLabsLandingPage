@@ -17,7 +17,10 @@ export function usePath(controls: RefObject<Controls>) {
     focusStop.current = keyboard ? i : -1
     window.scrollTo({
       top: positions.current[i] ?? 0,
-      behavior: instant || controls.current!.reduced ? "instant" : "smooth",
+      behavior:
+        instant || controls.current!.reduced || controls.current!.paused
+          ? "instant"
+          : "smooth",
     })
   }
   useEffect(() => {
@@ -29,12 +32,14 @@ export function usePath(controls: RefObject<Controls>) {
     const wire = trail.querySelectorAll("path")
     const nodes = trail.querySelectorAll("circle")
     const tray = wrap.querySelector<HTMLElement>(".disks")!
+    const deck = tray.parentElement!
     const screen = desk.querySelector<HTMLElement>(".drop-target")!
     const plan = desk.querySelector<HTMLAnchorElement>(".printout")!
     let pending = 0,
       from = 0,
       to = 1,
       midpoint = 0
+    let trayEnd = 0
     let launchAt = 0,
       armed = false
     function sync() {
@@ -60,6 +65,15 @@ export function usePath(controls: RefObject<Controls>) {
           0,
           (y - anchors[t]) / Math.max(1, anchors[t + 1] - anchors[t])
         )
+      // The deck remains pinned for a short distance on phones. Extend
+      // the disk scene over that interval instead of showing a readout
+      // for a disk that the visitor hasn't selected.
+      if (t >= 1 && t < 2) {
+        const hold = Math.min(trayEnd, anchors[2] - 100)
+        if (hold > anchors[1]) {
+          t = 1 + Math.max(0, (y - hold) / (anchors[2] - hold))
+        }
+      }
       s.progress = s.reduced ? Math.round(t) : t
       wrap.style.setProperty("--travel", String(s.progress))
       const slip = Math.max(0, Math.min(1, (s.progress - 3.39) / 0.51))
@@ -97,6 +111,16 @@ export function usePath(controls: RefObject<Controls>) {
       midpoint = center
       const box = wrap.getBoundingClientRect()
       const rects = copy.map((el) => el.getBoundingClientRect())
+      const disks = tray.getBoundingClientRect()
+      // Measure the tray in its unpinned position even if the page was
+      // restored at an intermediate offset or rotated mid-swipe.
+      const normalTop = copy[1]
+        .querySelector("p")!
+        .getBoundingClientRect().bottom
+      const bottom = normalTop + deck.offsetHeight
+      trayEnd = compact
+        ? scrollY + rects[1].bottom - deck.offsetHeight - top
+        : 0
       // Keep the beginning of long passages clear of the sticky player.
       positions.current = rects.map((r, i) =>
         i === 0
@@ -106,12 +130,17 @@ export function usePath(controls: RefObject<Controls>) {
               scrollY + r.top - Math.max(top + 18, center - r.height / 2)
             )
       )
-      const disks = tray.getBoundingClientRect()
+      const groupHeight = bottom - rects[1].top
+      const targetTop = Math.min(
+        Math.max(top + 12, center - groupHeight / 2),
+        innerHeight - groupHeight - 12
+      )
+      positions.current[1] = Math.max(0, scrollY + rects[1].top - targetTop)
       launchAt = Math.min(
         positions.current[1] * 0.85,
         Math.max(
           positions.current[1] * 0.5,
-          scrollY + disks.top + disks.height * 0.5 - innerHeight
+          scrollY + normalTop + disks.height * 0.5 - innerHeight
         )
       )
       const w = trail.clientWidth

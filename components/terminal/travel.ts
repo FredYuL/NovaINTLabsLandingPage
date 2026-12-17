@@ -1,6 +1,13 @@
 // Shared cues, measured from the disk leaving the tray (0) to the camera
 // reaching the phosphor (1). The same choreography runs backwards on eject.
-export type Point = { x: number; y: number; width: number }
+export type Point = {
+  x: number
+  y: number
+  width: number
+  angle?: number
+  vx?: number
+  vy?: number
+}
 export type Passage = {
   disk: number
   from: Point

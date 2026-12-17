@@ -5,7 +5,8 @@ import { useEffect, useRef } from "react"
 type WorldProps = {
   direction: number
   variant: number
-  progress: number
+  take: number
+  preview: number
   paused: boolean
 }
 
@@ -330,7 +331,7 @@ function factory(b: Brush, state: number, q: number) {
   }
 }
 
-// The letter folds back into its envelope for approval, or becomes a calendar.
+// The chosen memo slides into the envelope, seals and flies to the demo inbox.
 function post(b: Brush, state: number, q: number) {
   const { box, dot, line, circle, spark, check, stars, skyline, t } = b
   stars()
@@ -356,28 +357,52 @@ function post(b: Brush, state: number, q: number) {
   circle(155, 40, 8, 0)
   box(147, 40, 17, 9, 0)
   box(149, 39, 13, 2, 6)
-  const flag = round(state === 2 ? q * 10 : 0)
+  const flag = round(state ? 10 * (1 - ease((q - 0.83) * 6)) : 10)
   box(171, 19 + flag, 2, 24 - flag, 8)
   box(172, 19 + flag, 10, 6, 5)
   circle(172, 41, 2, 7)
-  const flying = round((t * 14 + 36) % 84) - 20
-  box(3 + flying, 33, 14, 10, 6)
-  line(3 + flying, 33, 10 + flying, 38, 4)
-  line(10 + flying, 38, 16 + flying, 33, 4)
-  box(flying - 6, 35, 7, 1, 5)
-  box(flying - 12, 39, 11, 1, 4)
+  const fold = state ? ease((q - 0.24) / 0.32) : 0
+  const fly = state ? ease((q - 0.56) / 0.37) : 0
+  if (fly > 0) {
+    const x = 93 + 62 * fly
+    const y = 51 - 11 * fly - 28 * sin(fly * PI)
+    const r = round(38 * (1 - fly) ** 2 + 5 * fly)
+    const h = round(r * 0.52)
+    box(x - r, y - h, 2 * r, h * 2, 5)
+    for (let i = -r; i <= r; i++) {
+      const flap = round(h - Math.abs(i) * 0.5)
+      box(x + i, y - h, 1, flap, 6)
+      dot(x + i, y - h + flap, 8)
+    }
+    if (fly < 1) {
+      for (let j = 0; j < 3; j++)
+        box(x - r - 14, y - 4 + j * 4, 10 - (j % 2) * 4, 1, j === 1 ? 7 : 5)
+    } else {
+      circle(91, 36, 22, 5)
+      circle(91, 36, 19, 0)
+      check(91, 36)
+      for (let i = 0; i < 10; i++) {
+        const theta = (i * PI) / 5
+        const radius = 27 + 4 * sin(t * 3 + i)
+        spark(
+          91 + radius * cos(theta),
+          36 + radius * sin(theta),
+          1 + (i % 2),
+          7
+        )
+      }
+    }
+    return
+  }
   const y = round(2 * sin(t * 2)),
     x = 93
-  const locked = state === 1 ? ease(q) : 0
-  const meeting = state === 2 && q >= 0.45
-  const swap =
-    state === 2 ? (meeting ? ease((1 - q) / 0.55) : ease(q / 0.45)) : 0
+  const meeting = state === 2
   for (let i = -38; i <= 38; i++) {
-    const top = round(4 + abs(i) * 0.74) + y
+    const top = 32 - round((38 - abs(i)) * 0.74 * (1 - fold)) + y
     box(x + i, top, 1, 60 - top, abs(i) > 35 ? 7 : 4)
     dot(x + i, top, 7)
   }
-  const paper = round(y + (meeting ? 8 : 12) + locked * 39 + 25 * swap)
+  const paper = round(y + (meeting ? 8 : 12) + fold * 39)
   if (paper < 32 + y) {
     box(x - 29, paper - 2, 58, 63 + y - paper, 2)
     box(x - 27, paper, 54, 60 + y - paper, 8)
@@ -391,6 +416,12 @@ function post(b: Brush, state: number, q: number) {
     } else {
       box(x - 21, paper + 6, 12, 4, 4)
       box(x + 13, paper + 5, 9, 9, 5)
+      if (state === 1) {
+        circle(x + 17, paper + 4, 3, 3)
+        circle(x + 17, paper + 4, 1, 8)
+        box(x + 13, paper + 5, 9, 8, 5)
+        box(x + 17, paper + 7, 1, 4, 2)
+      }
       for (let i = 0; i < 4; i++) {
         const length = [29, 42, 31, 14][i]
         box(x - 21, paper + 15 + i * 6, length, 2, 3)
@@ -409,23 +440,11 @@ function post(b: Brush, state: number, q: number) {
     dot(x + i, bottom, 7)
   }
   box(x - 38, 71 + y, 77, 2, 4)
-  if (locked) {
+  if (fold) {
     for (let i = -38; i <= 38; i++) {
-      const dy = round((38 - abs(i)) * 0.71 * locked)
+      const dy = round((38 - abs(i)) * 0.71 * fold)
       box(x + i, 32 + y, 1, dy, 6)
-      dot(x + i, 32 + dy + y, 3)
-    }
-    const v = round(51 + y - (1 - locked) * 16)
-    if (locked > 0.4) {
-      const latch = round((1 - locked) * 10)
-      circle(x, v - 7 - latch, 10, 8)
-      circle(x, v - 7 - latch, 6, 0)
-      box(x - 14, v - 4, 29, 20, 0)
-      box(x - 12, v - 2, 25, 16, 7)
-      box(x - 11, v - 2, 23, 2, 8)
-      box(x - 11, v + 12, 23, 2, 6)
-      circle(x, v + 4, 3, 2)
-      box(x - 1, v + 6, 3, 5, 2)
+      dot(x + i, 32 + dy + y, 7)
     }
   }
   spark(48, 25 + y, 2, 7)
@@ -551,55 +570,81 @@ function network(b: Brush, state: number, q: number) {
 
 const scenes = [launch, factory, post, network]
 
-function drawWorld(c: CanvasRenderingContext2D, props: WorldProps, t: number) {
-  const q = clamp((props.progress - 0.2) / 0.8)
-  c.clearRect(0, 0, width, height)
-  scenes[Math.max(0, props.direction)](
-    tools(c, t),
-    q > 0 ? props.variant : 0,
-    q
-  )
-}
-
-export function World({ direction, variant, paused, progress }: WorldProps) {
+// The animation clock is local to this canvas. Scrubbing never mutates the
+// selected transcript or causes the rest of the terminal to render each frame.
+export function World({
+  direction,
+  variant,
+  paused,
+  take,
+  preview,
+}: WorldProps) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const frame = useRef({ direction, variant, paused, progress })
-  const time = useRef(0)
+  const clock = useRef({ progress: 1, time: 0, take })
+  const drag = useRef<number | null>(null)
   useEffect(() => {
-    frame.current = { direction, variant, paused, progress }
-    const context = ref.current?.getContext("2d")
-    if (context) {
-      context.imageSmoothingEnabled = false
-      drawWorld(context, frame.current, time.current)
+    const ctx = ref.current?.getContext("2d")
+    if (!ctx) return
+    const c = clock.current
+    if (take !== c.take) {
+      c.progress = paused ? 1 : 0
+      c.take = take
     }
-  }, [direction, variant, paused, progress])
-
-  useEffect(() => {
-    const context = ref.current?.getContext("2d")
-    if (!context || paused) return
+    function paint() {
+      ctx!.clearRect(0, 0, width, height)
+      scenes[direction](
+        tools(ctx!, c.time),
+        preview || variant,
+        preview ? 0 : c.progress
+      )
+    }
+    paint()
+    if (paused) return
     let id = 0,
       last = performance.now()
     const animate = (now: number) => {
       id = requestAnimationFrame(animate)
-      if (now - last < 55) return
-      time.current += Math.min(now - last, 120) / 1000
+      if (now - last < (c.progress < 1 || drag.current !== null ? 26 : 55))
+        return
+      const delta = Math.min(now - last, 100)
       last = now
-      drawWorld(context, frame.current, time.current)
+      if (drag.current === null) {
+        c.time += delta / 1000
+        c.progress = clamp(c.progress + delta / (direction === 2 ? 1600 : 1300))
+      }
+      paint()
     }
     id = requestAnimationFrame(animate)
     return () => cancelAnimationFrame(id)
-  }, [paused])
+  }, [direction, variant, paused, take, preview])
+
+  const movable = variant > 0 && !paused && !preview
   return (
     <canvas
       ref={ref}
       aria-hidden="true"
       width={width}
       height={height}
+      onPointerDown={(e) => {
+        if (!movable || !e.isPrimary || e.button) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = e.pointerId
+      }}
+      onPointerMove={(e) => {
+        if (drag.current !== e.pointerId || !movable) return
+        const r = e.currentTarget.getBoundingClientRect()
+        clock.current.progress = clamp((e.clientX - r.left) / r.width)
+      }}
+      onLostPointerCapture={() => {
+        drag.current = null
+      }}
       style={{
         width: "100%",
         height: "100%",
         imageRendering: "pixelated",
         display: "block",
+        cursor: movable ? "ew-resize" : undefined,
+        touchAction: movable ? "pan-y" : undefined,
       }}
     />
   )

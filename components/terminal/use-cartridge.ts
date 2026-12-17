@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type RefObject,
+} from "react"
 import { cues, smooth, type Passage, type Point } from "./travel"
 import type { Controls } from "./frame"
 import type { playEffect } from "./foley"
@@ -9,23 +15,38 @@ type Props = {
   controls: { current: Controls }
   go: (index: number, keyboard?: boolean, instant?: boolean) => void
   onEjected: () => void
+  onSwap: (index: number) => void
   effect: (name: Parameters<typeof playEffect>[1]) => void
 }
-export function useCartridge({ root, controls, go, onEjected, effect }: Props) {
+export function useCartridge({
+  root,
+  controls,
+  go,
+  onEjected,
+  onSwap,
+  effect,
+}: Props) {
   const [mode, setMode] = useState<Mode>("idle")
   const dialog = useRef<HTMLDialogElement>(null)
   const raf = useRef(0)
   const last = useRef(0)
   const keyboard = useRef(false)
+  const queued = useRef(-1)
+  const duration = useRef(0)
+  const entered = useRef(false)
+  const returning = useRef(false)
+  const hand = useRef<{ id: number; y: number; at: number } | null>(null)
   const engine = controls.current
   function place(index: number): Point {
     const el =
       root.current!.querySelectorAll<HTMLButtonElement>(".disks button")[index]
     const r = el.getBoundingClientRect()
+    const rotation = new DOMMatrix(getComputedStyle(el).transform)
     return {
       x: r.left + r.width / 2,
       y: r.top + r.height / 2,
-      width: el.clientWidth,
+      width: el.clientWidth * Math.hypot(rotation.a, rotation.b),
+      angle: Math.atan2(rotation.b, rotation.a),
     }
   }
   function paint(trip: Passage) {
@@ -67,8 +88,22 @@ export function useCartridge({ root, controls, go, onEjected, effect }: Props) {
   }
   function finish(trip: Passage) {
     if (trip.route === "load") {
+      entered.current = true
       setMode("playing")
-      effect("boot")
+      if (!returning.current) effect("boot")
+      returning.current = false
+      return
+    }
+    // A swap makes one short round trip through the physical slot. Keep
+    // the dialog open so focus, the camera and the desk stay in sync.
+    if (queued.current >= 0) {
+      trip.disk = queued.current
+      queued.current = -1
+      trip.from = place(trip.disk)
+      trip.route = "load"
+      onSwap(trip.disk)
+      setMode("loading")
+      start(740)
       return
     }
     const printing = trip.route === "print"
@@ -96,9 +131,8 @@ export function useCartridge({ root, controls, go, onEjected, effect }: Props) {
     const dt = Math.min(65, Math.max(0, now - last.current))
     last.current = now
     const loading = trip.route === "load"
-    const duration = loading ? 2070 : trip.route === "eject" ? 1510 : 1280
     const prev = trip.position
-    const amount = engine.reduced || engine.paused ? 1 : dt / duration
+    const amount = engine.reduced || engine.paused ? 1 : dt / duration.current
     trip.position = Math.max(
       0,
       Math.min(1, prev + (loading ? amount : -amount))
@@ -113,7 +147,8 @@ export function useCartridge({ root, controls, go, onEjected, effect }: Props) {
     if (trip.position === (loading ? 1 : 0)) finish(trip)
     else raf.current = requestAnimationFrame(advance)
   }
-  function start() {
+  function start(ms: number) {
+    duration.current = ms
     cancelAnimationFrame(raf.current)
     last.current = performance.now()
     raf.current = requestAnimationFrame(advance)
@@ -134,27 +169,87 @@ export function useCartridge({ root, controls, go, onEjected, effect }: Props) {
     paint(trip)
     setMode("loading")
     dialog.current?.showModal()
-    start()
+    start(entered.current ? 940 : 1820)
   }
-  function leave(print = false) {
+  function leave(print = false, next = -1) {
     const trip = engine.trip
     if (!trip || trip.route !== "load") return
     keyboard.current =
       keyboard.current || !!document.activeElement?.matches(":focus-visible")
+    hand.current = null
+    returning.current = false
+    delete dialog.current!.dataset.pull
+    queued.current = next
     trip.route = print ? "print" : "eject"
     setMode(print ? "printing" : "ejecting")
     // The desk is still present behind the glass. On return the camera
     // finds the tray, or the printed result, already in its new position.
-    if (trip.position >= 0.86) {
-      go(print ? 4 : 1, false, true)
-      if (!print) trip.from = place(trip.disk)
+    go(print ? 4 : 1, false, true)
+    if (!print) trip.from = place(trip.disk)
+    start(print ? 1000 : next >= 0 ? 540 : 870)
+  }
+
+  // The top grip scrubs the same lens path as the eject key. Only commit
+  // past the detent, otherwise let the glass spring back into place.
+  function pullStart(e: PointerEvent<HTMLDivElement>) {
+    if (
+      !e.isPrimary ||
+      e.button !== 0 ||
+      engine.trip?.position !== 1 ||
+      engine.paused ||
+      engine.reduced
+    )
+      return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    hand.current = { id: e.pointerId, y: e.clientY, at: e.timeStamp }
+  }
+  function pullMove(e: PointerEvent<HTMLDivElement>) {
+    const grip = hand.current
+    const trip = engine.trip
+    if (!grip || grip.id !== e.pointerId || !trip) return
+    const dy = Math.max(0, e.clientY - grip.y - 4)
+    const fraction = Math.min(1, dy / Math.min(325, innerHeight * 0.43))
+    trip.position = 1 - fraction * 0.435
+    if (trip.position < 0.91)
+      dialog.current!.dataset.pull = trip.position < 0.765 ? "release" : "pull"
+    else delete dialog.current!.dataset.pull
+    paint(trip)
+  }
+  function pullEnd(e: PointerEvent<HTMLDivElement>) {
+    const grip = hand.current
+    const trip = engine.trip
+    if (!grip || grip.id !== e.pointerId || !trip) return
+    hand.current = null
+    delete dialog.current!.dataset.pull
+    const dy = e.clientY - grip.y
+    if (
+      e.type === "pointerup" &&
+      (trip.position < 0.765 ||
+        (dy > 36 && dy / Math.max(1, e.timeStamp - grip.at) > 0.7))
+    ) {
+      leave()
+    } else if (trip.position < 1) {
+      returning.current = true
+      start(810)
     }
-    start()
+  }
+  const pull = {
+    onPointerDown: pullStart,
+    onPointerMove: pullMove,
+    onPointerUp: pullEnd,
+    onPointerCancel: pullEnd,
+    onLostPointerCapture: pullEnd,
   }
   function skip() {
     const trip = engine.trip
     if (!trip) return
     cancelAnimationFrame(raf.current)
+    if (queued.current >= 0) {
+      trip.disk = queued.current
+      queued.current = -1
+      trip.route = "load"
+      onSwap(trip.disk)
+    }
     trip.position = trip.route === "load" ? 1 : 0
     paint(trip)
     finish(trip)
@@ -165,5 +260,5 @@ export function useCartridge({ root, controls, go, onEjected, effect }: Props) {
     },
     []
   )
-  return { mode, dialog, launch, leave, skip }
+  return { mode, dialog, launch, leave, skip, pull }
 }

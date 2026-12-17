@@ -294,3 +294,24 @@
     font-size: 13px;
   }
 }
+@media (max-height: 620px) and (max-width: 560px) {
+  .assembly {
+    --size: 47px;
+    gap: 10px;
+  }
+  .description h2 {
+    font-size: 23px;
+    margin: 0 0 6px;
+  }
+  .description p {
+    min-height: 0;
+    font-size: 12px;
+  }
+  .board {
+    width: min(100%, 36dvh);
+  }
+  .install,
+  .ready {
+    margin-top: 9px;
+  }
+}

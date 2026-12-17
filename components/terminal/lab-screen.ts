@@ -1,4 +1,5 @@
 import { novaPath } from "@/lib/brand"
+import { smooth } from "./travel"
 import { display } from "./display"
 
 export type LabFrame = {
@@ -68,12 +69,12 @@ function sprite(
   c.restore()
 }
 
-function nova(c: CRT, f: LabFrame, t: number, age: number) {
+function nova(c: CRT, f: LabFrame, t: number, age: number, reveal = 1) {
   const loaded = f.direction >= 0 && !f.over
   const pulse = Math.sin(2.6 * t)
   const flash = Math.max(0, 1 - age * 1.5)
   const y = loaded ? 152 : 182
-  const spread = (loaded ? 0.64 : 1) + 0.24 * flash + 0.04 * pulse
+  const spread = ((loaded ? 0.64 : 1) + 0.24 * flash + 0.04 * pulse) * reveal
   for (let i = 0; i < 272; i++) {
     const angle = i * 2.4
     const phase = (i * 0.718 + t * (f.over ? 0.66 : 0.26)) % 1
@@ -81,7 +82,7 @@ function nova(c: CRT, f: LabFrame, t: number, age: number) {
     const x = 320 + 1.55 * r * Math.cos(angle)
     const h = y + r * Math.sin(angle)
     const dot = i % 9 ? 5 : 10
-    c.globalAlpha = Math.sin(Math.PI * phase)
+    c.globalAlpha = Math.sin(Math.PI * phase) * reveal
     c.fillStyle = i % 4 ? orange : white
     if (!loaded && i % 4 === 0) {
       c.beginPath()
@@ -111,18 +112,19 @@ function nova(c: CRT, f: LabFrame, t: number, age: number) {
       novaPath,
       320,
       y,
-      10 + Math.round(pulse) + (f.over ? 2 : 0),
+      (10 + Math.round(pulse) + (f.over ? 2 : 0)) * reveal,
       f.over ? white : gold
     )
+    if (reveal < 0.6) return
     text(
       c,
       f.ejecting
         ? "EJECTING"
         : f.loading !== undefined
-        ? "LOADING"
-        : f.over
-        ? "RELEASE"
-        : "INSERT DISK",
+          ? "LOADING"
+          : f.over
+            ? "RELEASE"
+            : "INSERT DISK",
       370,
       42,
       white
@@ -256,6 +258,18 @@ export function drawLab(
   look: number
 ) {
   const progress = frame.over ? 1 : Math.min(4, Math.max(0, frame.progress))
+  if (progress > 0 && progress < 1 && frame.direction < 0) {
+    c.save()
+    display(c, -1, t, age, look, "", smooth(progress, 0.17, 0.69))
+    const reveal = smooth(progress, 0.38, 0.78)
+    if (reveal > 0) {
+      c.textAlign = "center"
+      c.textBaseline = "middle"
+      nova(c, frame, t, age, reveal)
+    }
+    c.restore()
+    return
+  }
   const position = rasterPosition(c, progress, t)
   const page = Math.floor(position)
   const line = 4 * Math.round(110 * (position - page))
