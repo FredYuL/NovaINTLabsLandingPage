@@ -1,7 +1,13 @@
+import { caseStudies } from "@/lib/data"
 import { MetadataRoute } from "next"
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
+    ...["contact", ...caseStudies.map(({ slug }) => "work/" + slug)].map(
+      (path) => ({
+        url: "https://novaintlabs.com/" + path,
+      })
+    ),
     {
       url: "https://novaintlabs.com",
       lastModified: new Date(),
@@ -28,4 +34,3 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ]
 }
-

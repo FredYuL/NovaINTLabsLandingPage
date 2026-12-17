@@ -30,3 +30,6 @@ ts-debug.log*
 # vercel
 .vercel
 
+
+*.tsbuildinfo
+.env

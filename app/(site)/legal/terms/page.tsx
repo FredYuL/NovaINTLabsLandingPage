@@ -1,3 +1,5 @@
+export const metadata = { title: "Terms | NOVAINT Labs" }
+
 export default function TermsPage() {
     return (
         <div className="container py-24 max-w-[800px]">

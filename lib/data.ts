@@ -82,7 +82,7 @@ export const caseStudies = [
 export const solutions = [
   {
     title: "Product Engineering",
-    description: "Full-cycle product development from concept to scale.",
+    description: "Web and mobile products, from the first prototype to launch.",
     for: "Startups & Scale-ups",
     timeline: "3-6 months",
     deliverables: ["Web/Mobile Apps", "Design Systems", "API Integrations"],
@@ -90,7 +90,7 @@ export const solutions = [
   },
   {
     title: "Applied AI & Data Systems",
-    description: "Leveraging LLMs and data pipelines for business value.",
+    description: "AI tools that turn support tickets and internal data into searchable insights.",
     for: "Enterprise Innovation Teams",
     timeline: "2-4 months",
     deliverables: ["RAG Pipelines", "Custom Models", "Data Warehousing"],
@@ -98,7 +98,7 @@ export const solutions = [
   },
   {
     title: "Infrastructure & Reliability",
-    description: "DevOps, SRE, and cloud architecture optimization.",
+    description: "Cloud migrations, automated deployments and performance tuning.",
     for: "CTOs & Engineering VPs",
     timeline: "1-3 months",
     deliverables: ["Cloud Migration", "CI/CD Setup", "Performance Audit"],

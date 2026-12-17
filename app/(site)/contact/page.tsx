@@ -1,117 +1,51 @@
-"use client"
+import { ContactForm } from "@/components/contact-form"
+import { directions, sample } from "@/components/approach/directions"
+import { inbox } from "@/lib/contact"
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2, CheckCircle2 } from "lucide-react"
+export const metadata = { title: "Start a project | NOVAINT Labs" }
 
-export default function ContactPage() {
-  const [isLoading, setIsLoading] = useState(false)
-  const [isSuccess, setIsSuccess] = useState(false)
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setIsLoading(true)
-
-    const formData = new FormData(event.currentTarget)
-    const data = Object.fromEntries(formData.entries())
-
-    try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      })
-
-      if (response.ok) {
-        setIsSuccess(true)
-      }
-    } catch (error) {
-      console.error("Error sending message:", error)
-    } finally {
-      setIsLoading(false)
+export default function ContactPage({
+  searchParams,
+}: {
+  searchParams: {
+    service?: string
+    prototype?: string | string[]
+    variant?: string | string[]
+  }
+}) {
+  const direction = directions.find(
+    (_, i) => searchParams.prototype === String(i)
+  )
+  const { variant } = searchParams
+  let example
+  if (direction && (variant === "0" || variant === "1" || variant === "2")) {
+    const { status, output } = sample(direction, Number(variant))
+    example = {
+      name: direction.name,
+      text: `${direction.name} example\n${direction.purpose}\n\nSample result (${status})\n${output}`,
     }
   }
 
-  if (isSuccess) {
-    return (
-      <div className="container flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
-        <div className="mb-4 rounded-full bg-green-500/10 p-3">
-            <CheckCircle2 className="h-12 w-12 text-green-500" />
-        </div>
-        <h1 className="text-3xl font-bold">Message Received</h1>
-        <p className="mt-4 max-w-[500px] text-muted-foreground">
-          Thank you for reaching out. We've received your inquiry and will get back to you within 24 hours.
-        </p>
-        <Button className="mt-8" onClick={() => setIsSuccess(false)}>
-            Send Another Message
-        </Button>
-      </div>
-    )
-  }
-
   return (
-    <div className="container flex min-h-screen flex-col items-center justify-center py-24">
-      <div className="mb-12 text-center">
-        <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl">Start a Project.</h1>
-        <p className="mt-4 text-xl text-muted-foreground">
-          Tell us about your engineering challenges.
+    <div className="shell block-section grid gap-12 lg:grid-cols-2">
+      <div>
+        <div className="eyebrow">Contact</div>
+        <h1 className="mb-6 mt-8 text-5xl tracking-tighter lg:text-7xl">
+          Start a <em>project.</em>
+        </h1>
+        <p className="mb-6 max-w-sm text-lg leading-relaxed text-muted-foreground">
+          What are you building? Tell us about your goals, timeline and
+          technical challenges.
         </p>
+        <a className="action" href={`mailto:${inbox}`}>
+          {inbox} ↗
+        </a>
       </div>
-
-      <Card className="w-full max-w-[600px] border-border bg-card">
-        <CardHeader>
-          <CardTitle>Contact Form</CardTitle>
-          <CardDescription>
-            Fill out the details below. We respect your privacy.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="name">Name</Label>
-                <Input id="name" name="name" placeholder="John Doe" required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" name="email" type="email" placeholder="john@company.com" required />
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="company">Company</Label>
-              <Input id="company" name="company" placeholder="Acme Inc." />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="message">Message</Label>
-              <Textarea
-                id="message"
-                name="message"
-                placeholder="Tell us about your project goals, timeline, and budget..."
-                className="min-h-[150px]"
-                required
-              />
-            </div>
-
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Sending...
-                </>
-              ) : (
-                "Send Message"
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <ContactForm
+        service={searchParams.service}
+        example={example}
+        online={Boolean(process.env.RESEND_API_KEY && process.env.CONTACT_FROM)}
+      />
     </div>
   )
 }
-

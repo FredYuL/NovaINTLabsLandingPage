@@ -1,24 +1,20 @@
 import type { Metadata } from "next"
-import { Inter, JetBrains_Mono } from "next/font/google"
+
+import "@fontsource-variable/inter-tight"
+import "@fontsource/ibm-plex-mono/latin-500.css"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
-import { cn } from "@/lib/utils"
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
-})
 
 export const metadata: Metadata = {
-  title: "NOVAINT Labs | Engineering The Future",
-  description: "Premium software engineering and product design consultancy. Building systems that scale.",
-  metadataBase: new URL("https://novaintlabs.com"), // Placeholder
+  title: "NOVAINT Labs | AI App Studio",
+  description:
+    "We build AI apps from the ground up. Try our interactive demos and see how a single idea becomes a working product.",
+  metadataBase: new URL("https://novaintlabs.com"),
   openGraph: {
     title: "NOVAINT Labs",
-    description: "Premium software engineering and product design consultancy.",
+    description: "An independent studio designing and engineering AI apps.",
     url: "https://novaintlabs.com",
     siteName: "NOVAINT Labs",
     locale: "en_US",
@@ -33,23 +29,21 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={cn(
-          "min-h-screen bg-background font-sans antialiased",
-          inter.variable,
-          jetbrainsMono.variable
-        )}
-      >
+      <body className="min-h-screen bg-background font-sans antialiased">
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >
-          <div className="noise-overlay" />
+          <a className="skip" href="#main">
+            Skip to content
+          </a>
           <div className="relative flex min-h-screen flex-col">
             <Navbar />
-            <main className="flex-1">{children}</main>
+            <main id="main" className="flex-1">
+              {children}
+            </main>
             <Footer />
           </div>
         </ThemeProvider>
@@ -57,4 +51,3 @@ export default function RootLayout({
     </html>
   )
 }
-
